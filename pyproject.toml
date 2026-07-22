@@ -12,6 +12,9 @@ license = { text = "MIT" }
 authors = [{ name = "Agent Finance Dashboard contributors" }]
 dependencies = []
 
+[project.scripts]
+finance = "agent_finance.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 
