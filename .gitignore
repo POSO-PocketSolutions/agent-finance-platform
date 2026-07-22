@@ -1,0 +1,40 @@
+# Private financial state
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.db
+*.db-*
+data/
+documents/
+imports/private/
+reports/private/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*
+secrets*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+
+# Generated media
+screenshots/private/
+video/private/
