@@ -1,6 +1,6 @@
-# Agent Finance Dashboard
+# Agent Finance Platform
 
-> Privacy-first personal finance dashboard designed to be operated by AI agents.
+> Privacy-first, local-first personal finance platform designed to be operated by AI agents.
 
 This repository is the clean, public-facing implementation. It never contains a user's real database, statements, receipts, credentials, or personal financial values.
 
@@ -30,7 +30,9 @@ The public core is executable and currently supports:
 - retry-safe account, transaction, and event creation;
 - monthly summaries separated by currency;
 - upcoming-event queries with reminder dates;
-- a JSON CLI intended for agents and scripts.
+- a JSON CLI intended for agents and scripts;
+- the original terminal-style cashflow dashboard, preserved as the public UI;
+- an expenses-only privacy mode designed for screen recording.
 
 ## Local CLI quick start
 
@@ -42,6 +44,25 @@ finance demo seed --db ./data/demo.sqlite
 finance month summary --db ./data/demo.sqlite --month 2026-01
 finance event upcoming --db ./data/demo.sqlite --from-date 2026-02-01 --days 30
 ```
+
+Launch the synthetic dashboard:
+
+```bash
+finance dashboard --db ./data/demo.sqlite
+```
+
+Then open <http://127.0.0.1:8321>. The server binds to localhost unless `--host` is explicitly provided.
+
+### Expenses-only recording mode
+
+Use the **Solo gastos** eye button before recording or sharing your screen. While active:
+
+- income and available-balance cards are masked;
+- positive transactions and income events are omitted by the server, not merely hidden with CSS;
+- expense totals, categories, transactions, and payment events remain visible;
+- the preference is retained in the browser for the next visit.
+
+This is a presentation privacy feature, not authentication or encryption. For public videos, use the synthetic demo database even when the mode is enabled.
 
 Create a private workspace:
 

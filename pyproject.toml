@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "agent-finance-dashboard"
+name = "agent-finance-platform"
 version = "0.1.0"
-description = "Privacy-first personal finance core for AI agents"
+description = "Privacy-first, local-first personal finance platform for AI agents"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

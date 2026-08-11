@@ -12,6 +12,7 @@ from typing import Any, Sequence
 
 from .db import CURRENT_SCHEMA_VERSION, initialize_database
 from .demo import seed_demo
+from .server import run_server
 from .services import (
     add_account,
     add_event,
@@ -34,6 +35,10 @@ def build_parser() -> argparse.ArgumentParser:
     leaf = _leaf_parser()
 
     commands.add_parser("init", parents=[leaf], help="initialize or migrate a database")
+
+    dashboard = commands.add_parser("dashboard", parents=[leaf], help="run the local dashboard")
+    dashboard.add_argument("--host", default=os.environ.get("FINANCE_HOST", "127.0.0.1"))
+    dashboard.add_argument("--port", type=int, default=int(os.environ.get("FINANCE_PORT", "8321")))
 
     demo = commands.add_parser("demo", help="manage synthetic demo data")
     demo_commands = demo.add_subparsers(dest="demo_command", required=True)
@@ -100,6 +105,10 @@ def _dispatch(args: argparse.Namespace) -> Any:
     if args.command == "init":
         initialize_database(database_path)
         return {"database": str(database_path), "schema_version": CURRENT_SCHEMA_VERSION}
+    if args.command == "dashboard":
+        initialize_database(database_path)
+        run_server(database_path, host=args.host, port=args.port)
+        return {"database": str(database_path), "host": args.host, "port": args.port}
     if args.command == "demo" and args.demo_command == "seed":
         return seed_demo(database_path)
     if args.command == "month" and args.month_command == "summary":

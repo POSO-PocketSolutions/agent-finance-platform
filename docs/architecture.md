@@ -59,6 +59,8 @@ The browser dashboard is a presentation layer over the core. The first public ve
 - upcoming obligations and recurring events;
 - ARS and USD support;
 - clear demo-data banner;
+- expenses-only privacy mode that omits income values and records from the HTTP payload;
+- browser preference persistence for safer screen recording;
 - no endpoint that exposes arbitrary filesystem paths.
 
 ### 4. MCP server

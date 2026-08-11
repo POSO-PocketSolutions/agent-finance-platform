@@ -81,7 +81,10 @@ def test_get_upcoming_events_returns_due_and_reminder_dates(tmp_path):
 
     events = get_upcoming_events(database_path, from_date="2026-02-01", days=7)
 
-    assert [event["name"] for event in events] == ["Monthly salary", "Apartment rent"]
+    assert [event["name"] for event in events] == [
+        "Sueldo mensual",
+        "Alquiler del departamento",
+    ]
     assert events[0]["due_date"] == "2026-02-02"
     assert events[0]["reminder_date"] == "2026-02-02"
     assert events[1]["due_date"] == "2026-02-05"

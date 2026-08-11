@@ -327,13 +327,13 @@ def get_month_summary(database_path: str | Path, month: str) -> dict[str, Any]:
             """
             SELECT currency,
                    SUM(CASE
-                       WHEN amount > 0 AND COALESCE(category, '') <> 'Internal transfer'
+                       WHEN amount > 0 AND COALESCE(category, '') NOT IN ('Internal transfer', 'Transferencia interna')
                        THEN amount ELSE 0 END) AS income,
                    SUM(CASE
                        WHEN amount < 0 AND excluded_from_expenses = 0
                        THEN -amount ELSE 0 END) AS expenses,
                    SUM(CASE
-                       WHEN (amount > 0 AND COALESCE(category, '') <> 'Internal transfer')
+                       WHEN (amount > 0 AND COALESCE(category, '') NOT IN ('Internal transfer', 'Transferencia interna'))
                          OR (amount < 0 AND excluded_from_expenses = 0)
                        THEN 1 ELSE 0 END) AS transaction_count
             FROM transactions
@@ -356,3 +356,139 @@ def get_month_summary(database_path: str | Path, month: str) -> dict[str, Any]:
             "transaction_count": int(row["transaction_count"] if row else 0),
         }
     return {"month": month, "currencies": result}
+
+
+def get_dashboard_data(
+    database_path: str | Path, *, month: str | None = None, hide_income: bool = False
+) -> dict[str, Any]:
+    """Build the safe dashboard payload, optionally omitting all income values."""
+    with connect(database_path) as connection:
+        months = [
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT DISTINCT substr(transaction_date, 1, 7) AS month
+                FROM transactions
+                WHERE transaction_date IS NOT NULL
+                ORDER BY month DESC
+                """
+            )
+        ]
+    active_month = month or (months[0] if months else date.today().strftime("%Y-%m"))
+    if not _MONTH_PATTERN.fullmatch(active_month):
+        raise ValueError("month must use YYYY-MM format")
+
+    summary = get_month_summary(database_path, active_month)["currencies"]
+    if hide_income:
+        summary = {
+            currency: {**values, "income": None, "net": None}
+            for currency, values in summary.items()
+        }
+
+    start = date.fromisoformat(f"{active_month}-01")
+    if start.month == 12:
+        end = date(start.year + 1, 1, 1)
+    else:
+        end = date(start.year, start.month + 1, 1)
+
+    with connect(database_path) as connection:
+        transaction_rows = connection.execute(
+            """
+            SELECT id, transaction_date, amount, currency, description, merchant,
+                   category, subcategory
+            FROM transactions
+            WHERE transaction_date >= ? AND transaction_date < ?
+              AND (
+                    (? = 1 AND amount < 0 AND excluded_from_expenses = 0)
+                 OR (? = 0 AND (
+                        (amount > 0 AND COALESCE(category, '') NOT IN ('Internal transfer', 'Transferencia interna'))
+                     OR (amount < 0 AND excluded_from_expenses = 0)
+                 ))
+              )
+            ORDER BY transaction_date DESC, id DESC
+            LIMIT 100
+            """,
+            (start.isoformat(), end.isoformat(), int(hide_income), int(hide_income)),
+        ).fetchall()
+        category_rows = connection.execute(
+            """
+            SELECT COALESCE(category, 'Uncategorized') AS category,
+                   currency, SUM(-amount) AS amount, COUNT(*) AS count
+            FROM transactions
+            WHERE transaction_date >= ? AND transaction_date < ?
+              AND amount < 0 AND excluded_from_expenses = 0
+            GROUP BY category, currency
+            ORDER BY currency, amount DESC
+            """,
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        upcoming_rows = connection.execute(
+            """
+            SELECT id, name, event_type, next_due_date, amount, currency, lead_days
+            FROM events
+            WHERE status='active' AND next_due_date >= ?
+              AND (? = 0 OR event_type <> 'income')
+            ORDER BY next_due_date, name
+            LIMIT 12
+            """,
+            (start.isoformat(), int(hide_income)),
+        ).fetchall()
+
+    if hide_income:
+        expense_counts: dict[str, int] = {}
+        for row in category_rows:
+            expense_counts[row["currency"]] = (
+                expense_counts.get(row["currency"], 0) + row["count"]
+            )
+        for currency, values in summary.items():
+            values["transaction_count"] = expense_counts.get(currency, 0)
+
+    transactions = [
+        {
+            "id": row["id"],
+            "date": row["transaction_date"],
+            "amount": _number(row["amount"]),
+            "currency": row["currency"],
+            "description": row["description"],
+            "merchant": row["merchant"],
+            "category": row["category"] or "Uncategorized",
+            "subcategory": row["subcategory"],
+        }
+        for row in transaction_rows
+    ]
+    categories = [
+        {
+            "category": row["category"],
+            "currency": row["currency"],
+            "amount": _number(row["amount"]),
+            "count": row["count"],
+        }
+        for row in category_rows
+    ]
+    upcoming_events = [
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "event_type": row["event_type"],
+            "due_date": row["next_due_date"],
+            "reminder_date": (
+                date.fromisoformat(row["next_due_date"])
+                - timedelta(days=row["lead_days"])
+            ).isoformat(),
+            "amount": _number(row["amount"]) if row["amount"] is not None else None,
+            "currency": row["currency"],
+        }
+        for row in upcoming_rows
+    ]
+    return {
+        "active_month": active_month,
+        "available_months": months,
+        "privacy_mode": "expenses_only" if hide_income else "standard",
+        "summary": summary,
+        "categories": categories,
+        "transactions": transactions,
+        "upcoming_events": upcoming_events,
+        "demo": all(item["id"].startswith("demo-") for item in transactions)
+        if transactions
+        else False,
+    }

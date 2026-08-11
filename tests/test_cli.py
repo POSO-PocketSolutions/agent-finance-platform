@@ -47,6 +47,21 @@ def test_cli_adds_account_for_future_transactions(tmp_path, capsys):
     assert output["data"]["created"] is True
 
 
+def test_cli_dashboard_binds_to_localhost_by_default(tmp_path, monkeypatch, capsys):
+    database_path = tmp_path / "demo.sqlite"
+    calls = []
+
+    monkeypatch.setattr(
+        "agent_finance.cli.run_server",
+        lambda database_path, host, port: calls.append((database_path, host, port)),
+    )
+
+    assert main(["dashboard", "--db", str(database_path), "--port", "9001"]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["ok"] is True
+    assert calls == [(database_path, "127.0.0.1", 9001)]
+
+
 def test_cli_adds_event_and_lists_it_as_upcoming(tmp_path, capsys):
     database_path = tmp_path / "finance.sqlite"
     assert main(["init", "--db", str(database_path)]) == 0
